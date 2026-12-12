@@ -1,6 +1,7 @@
 import {
 	isNonConstantDefault,
 	parseSqliteDdl,
+	parseSqliteFks,
 	parseSqliteIndex,
 	parseViewSQL,
 	stripSqlComments,
@@ -154,6 +155,38 @@ describe('parseSqliteIndex', () => {
 
 	test('index name containing `where` is not mistaken for the keyword', () => {
 		expect(parseSqliteIndex('CREATE INDEX where_idx ON t (code)').where).toBe(null);
+	});
+});
+
+describe('parseSqliteDdl commas inside column definitions', () => {
+	test('inline UNIQUE and named PK survive commas in the declared type, default and expression', async () => {
+		const ddl = 'CREATE TABLE t ('
+			+ 'amount DECIMAL(10,2) UNIQUE, '
+			+ "label TEXT DEFAULT 'a,b' UNIQUE, "
+			+ "created INTEGER DEFAULT (strftime('%s','now')) UNIQUE, "
+			+ 'code VARCHAR(40) UNIQUE)';
+		await db.run(ddl);
+		expect(parseSqliteDdl(ddl).uniques).toStrictEqual([
+			{ name: null, columns: ['amount'] },
+			{ name: null, columns: ['label'] },
+			{ name: null, columns: ['created'] },
+			{ name: null, columns: ['code'] },
+		]);
+	});
+
+	test('named inline primary key keeps its name when the type contains a comma', async () => {
+		const ddl = 'CREATE TABLE t (amount DECIMAL(10,2) CONSTRAINT t_pk PRIMARY KEY, b TEXT)';
+		await db.run(ddl);
+		expect(parseSqliteDdl(ddl).pk).toStrictEqual({ name: 't_pk', columns: ['amount'] });
+	});
+
+	test('inline foreign key survives a comma in the declared type', async () => {
+		const ddl = 'CREATE TABLE t (id INTEGER PRIMARY KEY, a DECIMAL(10,2) REFERENCES p(id))';
+		await db.run('CREATE TABLE p (id DECIMAL(10,2) PRIMARY KEY)');
+		await db.run(ddl);
+		expect(parseSqliteFks(ddl)).toStrictEqual([
+			{ name: null, fromTable: 't', toTable: 'p', fromColumns: ['a'], toColumns: ['id'] },
+		]);
 	});
 });
 

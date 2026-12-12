@@ -627,6 +627,37 @@ interface IParseResult {
 }
 
 /**
+ * Splits a table body on top-level commas, ignoring commas inside parentheses and quoted
+ * strings/identifiers (e.g. `DECIMAL(10,2)`, `DEFAULT 'a,b'`, `DEFAULT (strftime('%s','now'))`).
+ */
+function splitTopLevel(body: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let quote: string | null = null;
+	let current = '';
+	for (const char of body) {
+		if (quote) {
+			if (char === quote) quote = null;
+		} else if (char === "'" || char === '"' || char === '`') {
+			quote = char;
+		} else if (char === '[') {
+			quote = ']';
+		} else if (char === '(') {
+			depth++;
+		} else if (char === ')') {
+			depth--;
+		} else if (char === ',' && depth === 0) {
+			parts.push(current);
+			current = '';
+			continue;
+		}
+		current += char;
+	}
+	parts.push(current);
+	return parts;
+}
+
+/**
  * Parses a SQLite DDL string to find primary key and unique constraints
  * Handles quoted with [], ``, "", or no quotes
  */
@@ -682,7 +713,7 @@ export function parseSqliteDdl(rawDdl: string): IParseResult {
 	});
 
 	// split the remaining body into individual definition parts
-	const definitions = tableBody.split(',').filter((def) => def.trim() !== '');
+	const definitions = splitTopLevel(tableBody).filter((def) => def.trim() !== '');
 
 	const inlineConstraintNameRegex = new RegExp(`CONSTRAINT\\s+(${ident})`, 'i');
 	for (const def of definitions) {
@@ -772,7 +803,7 @@ export function parseSqliteFks(ddl: string): IFkConstraint[] {
 	});
 
 	// find inline REFERENCES on the cleaned string
-	const definitions = tableBody.split(',').filter((def) => def.trim() !== '');
+	const definitions = splitTopLevel(tableBody).filter((def) => def.trim() !== '');
 
 	for (const def of definitions) {
 		const trimmedDef = def.trim();
