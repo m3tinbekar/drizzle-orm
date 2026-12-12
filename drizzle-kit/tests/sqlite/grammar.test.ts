@@ -4,6 +4,7 @@ import {
 	parseSqliteIndex,
 	parseViewSQL,
 	stripSqlComments,
+	Text,
 } from 'src/dialects/sqlite/grammar';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { prepareTestDatabase, TestDatabase } from './mocks';
@@ -154,6 +155,24 @@ describe('parseSqliteIndex', () => {
 
 	test('index name containing `where` is not mistaken for the keyword', () => {
 		expect(parseSqliteIndex('CREATE INDEX where_idx ON t (code)').where).toBe(null);
+	});
+});
+
+describe('Text.toTs', () => {
+	test('scalar json-looking defaults are plain text defaults', () => {
+		expect(Text.toTs("'7'", 'text')).toBe('"7"');
+		expect(Text.toTs("'true'", 'text')).toBe('"true"');
+		expect(Text.toTs("'null'", 'text')).toBe('"null"');
+		expect(Text.toTs('\'"x"\'', 'text')).toBe('"\\"x\\""');
+	});
+
+	test('object and array defaults stay json mode', () => {
+		expect(Text.toTs(`'{"a":1}'`, 'text')).toStrictEqual({ def: '{"a":1}', options: { mode: 'json' } });
+		expect(Text.toTs("'[1,2]'", 'text')).toStrictEqual({ def: '[1,2]', options: { mode: 'json' } });
+	});
+
+	test('plain string default', () => {
+		expect(Text.toTs("'abc'", 'text')).toBe('"abc"');
 	});
 });
 

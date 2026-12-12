@@ -306,10 +306,13 @@ export const Text: SqlType = {
 				return v;
 			});
 
-			return {
-				def: stringify(parsed, undefined, undefined, true)!,
-				options: { mode: 'json' },
-			};
+			// a scalar (`'7'`, `'true'`, `'"x"'`) is an ordinary text default, only objects/arrays are json mode
+			if (typeof parsed === 'object' && parsed !== null) {
+				return {
+					def: stringify(parsed, undefined, undefined, true)!,
+					options: { mode: 'json' },
+				};
+			}
 		} catch {}
 
 		const escaped = trimChar(value, "'").replaceAll("''", "'").replaceAll('"', '\\"');
