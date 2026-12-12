@@ -46,7 +46,7 @@ export class PgInterval<T extends ColumnBaseConfig<'string', 'PgInterval'>>
 
 	getSQLType(): string {
 		const fields = this.fields ? ` ${this.fields}` : '';
-		const precision = this.precision ? `(${this.precision})` : '';
+		const precision = this.precision === undefined ? '' : `(${this.precision})`;
 		return `interval${fields}${precision}`;
 	}
 }
