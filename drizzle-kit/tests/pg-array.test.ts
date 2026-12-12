@@ -236,6 +236,36 @@ test('array #8: json array default', async (t) => {
 	});
 });
 
+test('array #8.1: json array default escapes embedded quotes and backslashes', async (t) => {
+	const from = {
+		test: pgTable('test', {
+			id: serial('id').primaryKey(),
+		}),
+	};
+	const to = {
+		test: pgTable('test', {
+			id: serial('id').primaryKey(),
+			values: json('values').array().default([{ a: 'hello"world', b: 'c:\\path' }]),
+		}),
+	};
+
+	const { statements } = await diffTestSchemas(from, to, []);
+
+	expect(statements.length).toBe(1);
+	expect(statements[0]).toStrictEqual({
+		type: 'alter_table_add_column',
+		tableName: 'test',
+		schema: '',
+		column: {
+			name: 'values',
+			type: 'json[]',
+			primaryKey: false,
+			notNull: false,
+			default: String.raw`'{"{\"a\":\"hello\\\"world\",\"b\":\"c:\\\\path\"}"}'`,
+		},
+	});
+});
+
 test('array #9: text array default', async (t) => {
 	const from = {
 		test: pgTable('test', {
